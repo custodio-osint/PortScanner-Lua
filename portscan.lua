@@ -1,6 +1,5 @@
 local socket = require("socket")
 
--- ===== CORES (códigos ANSI para o terminal) =====
 local VERDE    = "\27[32m"
 local VERMELHO = "\27[31m"
 local AMARELO  = "\27[33m"
@@ -8,7 +7,6 @@ local CIANO    = "\27[36m"
 local NEGRITO  = "\27[1m"
 local RESET    = "\27[0m"
 
--- ===== NOMES DE SERVIÇOS COMUNS =====
 local SERVICOS = {
   [20] = "FTP-DATA", [21] = "FTP", [22] = "SSH", [23] = "Telnet",
   [25] = "SMTP", [53] = "DNS", [80] = "HTTP", [110] = "POP3",
@@ -22,7 +20,6 @@ local function nome_servico(porta)
   return SERVICOS[porta] or "desconhecido"
 end
 
--- ===== BANNER =====
 local function mostrar_banner()
   print(CIANO .. NEGRITO .. [[
    ____            _   ____                  _
@@ -35,23 +32,16 @@ local function mostrar_banner()
   print(VERMELHO .. "        Use apenas em máquinas/redes autorizadas!\n" .. RESET)
 end
 
--- ===== VALIDAÇÃO DE ENTRADA =====
 local function validar_porta(n)
   return type(n) == "number" and n >= 1 and n <= 65535
 end
 
 local function validar_host(host)
-  -- resolve o host antes de começar; evita ficar tentando por 1000 portas
-  -- em um host que nem existe
+  
   local ip = socket.dns.toip(host)
   return ip ~= nil, ip
 end
 
--- ===== MOTOR DE SCAN (agora em paralelo com socket.select) =====
--- Em vez de abrir e fechar uma conexão bloqueante por vez (lento: N portas *
--- timeout), abrimos várias conexões não-bloqueantes de uma vez e usamos
--- socket.select para descobrir quais responderam. Isso reduz um scan de
--- 1000 portas de "minutos" para "poucos segundos".
 local function escanear_lote(host, portas, timeout)
   local pendentes = {}   -- socket -> porta
   local sockets = {}
@@ -59,7 +49,7 @@ local function escanear_lote(host, portas, timeout)
 
   for _, porta in ipairs(portas) do
     local s = socket.tcp()
-    s:settimeout(0)      -- não-bloqueante
+    s:settimeout(0) 
     s:connect(host, porta)
     pendentes[s] = porta
     table.insert(sockets, s)
@@ -71,7 +61,7 @@ local function escanear_lote(host, portas, timeout)
     local _, prontos = socket.select(nil, sockets, math.max(restante, 0))
     for _, s in ipairs(prontos) do
       if pendentes[s] then
-        -- getpeername só funciona se a conexão TCP foi de fato estabelecida
+        
         local ok = s:getpeername() ~= nil
         if ok then
           table.insert(abertas, pendentes[s])
@@ -104,7 +94,7 @@ local function escanear_intervalo(host, porta_inicial, porta_final, salvar_em)
   print(string.format("\n%sEscaneando %s (%s) -- portas %d a %d...%s\n",
     AMARELO, host, ip, porta_inicial, porta_final, RESET))
 
-  local TAMANHO_LOTE = 200   -- portas simultâneas por rodada
+  local TAMANHO_LOTE = 200  
   local TIMEOUT = 1.0
   local todas_abertas = {}
   local total = porta_final - porta_inicial + 1
@@ -160,7 +150,6 @@ local function escanear_intervalo(host, porta_inicial, porta_final, salvar_em)
   end
 end
 
--- ===== FUNÇÕES AUXILIARES DE INPUT =====
 local function ler_texto(mensagem, padrao)
   io.write(mensagem)
   local entrada = io.read()
@@ -181,7 +170,6 @@ local function ler_sim_nao(mensagem, padrao)
   return texto:lower() == "s" or texto:lower() == "sim"
 end
 
--- ===== TELAS DO MENU =====
 local function tela_scan_personalizado()
   local host = ler_texto(CIANO .. "Host alvo [127.0.0.1]: " .. RESET, "127.0.0.1")
   local porta_inicial = ler_numero(CIANO .. "Porta inicial [1]: " .. RESET, 1)
@@ -200,7 +188,6 @@ local function tela_scan_rapido()
   escanear_intervalo(host, 20, 100)
 end
 
--- ===== MENU PRINCIPAL =====
 local function menu_principal()
   local rodando = true
   while rodando do
@@ -223,6 +210,5 @@ local function menu_principal()
   end
 end
 
--- ===== PONTO DE ENTRADA DO PROGRAMA =====
 mostrar_banner()
 menu_principal()
